@@ -1,0 +1,8 @@
+__pycache__
+data
+evidence
+tests
+.git
+.gitignore
+REPORT.md
+SUBMISSION.md

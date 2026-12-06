@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Ответь на билет, сверься с эталоном и узнай, что стоит повторить.">
+  <title>Пересказ — экзамен с самопроверкой</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <noscript>Для работы тренажёра нужен JavaScript.</noscript>
+  <div id="toast" class="toast" role="alert" hidden></div>
+
+  <section id="auth-view" class="auth-layout">
+    <div class="auth-hero">
+      <div class="brand brand-light"><span class="brand-mark">П</span> Пересказ</div>
+      <div class="hero-copy">
+        <p class="eyebrow">Экзамен с самопроверкой</p>
+        <h1>Что ты помнишь <span>без конспекта?</span></h1>
+        <p class="hero-lead">Ответь на билет и сравни свой ответ с эталоном. Так видно, что уже можешь объяснить, а что стоит повторить.</p>
+        <div class="hero-points">
+          <div><b>01</b><span>Ответь своими словами</span></div>
+          <div><b>02</b><span>Дополни после уточнения</span></div>
+          <div><b>03</b><span>Сверься с эталоном</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="auth-panel">
+      <div class="auth-card">
+        <p class="eyebrow dark">Начать</p>
+        <h2>Попробуй первый билет</h2>
+        <p class="muted">Без регистрации попытка будет учебной. Войди в аккаунт, чтобы результат попал в фактические метрики.</p>
+        <button id="guest-button" class="button button-primary button-wide" type="button">Начать без регистрации <span>→</span></button>
+        <div class="separator"><span>или со своим аккаунтом</span></div>
+        <div class="segmented" role="tablist" aria-label="Вход или регистрация">
+          <button id="login-tab" class="active" type="button" role="tab" aria-selected="true">Вход</button>
+          <button id="register-tab" type="button" role="tab" aria-selected="false">Регистрация</button>
+        </div>
+        <form id="login-form" class="auth-form">
+          <label>Email<input name="email" type="email" autocomplete="email" required placeholder="you@example.com"></label>
+          <label>Пароль<input name="password" type="password" autocomplete="current-password" minlength="8" required placeholder="Не менее 8 символов"></label>
+          <button class="button button-secondary button-wide" type="submit">Войти</button>
+        </form>
+        <form id="register-form" class="auth-form" hidden>
+          <label>Email<input name="email" type="email" autocomplete="email" required placeholder="you@example.com"></label>
+          <label>Пароль<input name="password" type="password" autocomplete="new-password" minlength="8" required placeholder="Придумай пароль от 8 символов"></label>
+          <button class="button button-secondary button-wide" type="submit">Создать аккаунт</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <div id="app-view" hidden>
+    <header class="topbar">
+      <a class="brand" href="#" id="brand-home"><span class="brand-mark">П</span> Пересказ <span class="brand-subtitle">экзамен с самопроверкой</span></a>
+      <nav class="main-nav" aria-label="Разделы">
+        <button class="nav-link active" data-view="trainer" type="button">Тренажёр</button>
+        <button class="nav-link" data-view="history" type="button">История</button>
+        <button class="nav-link" data-view="metrics" type="button">Метрики</button>
+      </nav>
+      <div class="user-menu"><span id="user-label"></span><button id="logout-button" class="text-button" type="button">Выйти</button></div>
+    </header>
+
+    <main class="main-content">
+      <section id="view-trainer" class="view-section">
+        <div class="section-heading">
+          <div><p class="eyebrow dark">Тренажёр</p><h1>Экзамен с самопроверкой</h1></div>
+          <span id="attempt-badge" class="badge" hidden></span>
+        </div>
+        <ol class="stepper" aria-label="Этапы">
+          <li class="active" data-step="tickets"><span>1</span> Билет</li>
+          <li data-step="initial"><span>2</span> Ответ</li>
+          <li data-step="followup"><span>3</span> Уточнение</li>
+          <li data-step="rubric"><span>4</span> Проверка</li>
+        </ol>
+
+        <div id="step-tickets" class="step-card">
+          <div class="card-heading"><div><h2>Выбери билет</h2><p class="muted">В каждом билете два вопроса: основной и уточняющий.</p></div></div>
+          <div id="ticket-list" class="ticket-grid" aria-live="polite"></div>
+          <div class="start-row">
+            <label id="demo-choice" class="check-label"><input id="is-demo" type="checkbox"> Учебная попытка</label>
+            <button id="start-attempt" class="button button-primary" type="button" disabled>Открыть билет <span>→</span></button>
+          </div>
+        </div>
+
+        <div id="step-initial" class="step-card" hidden>
+          <p class="eyebrow dark">Основной вопрос</p>
+          <h2 id="initial-question"></h2>
+          <button class="speak-button" data-speak="initial" type="button" aria-label="Озвучить основной вопрос">▶ Озвучить вопрос</button>
+          <p class="hint">Ответь своими словами. Эталон откроется после уточнения. При желании можно записать ответ голосом.</p>
+          <div class="answer-mode" data-recorder="initial">
+            <div class="segmented mode-switch" role="group" aria-label="Способ ответа">
+              <button type="button" data-mode="voice">Голосом</button>
+              <button type="button" data-mode="text" class="active">Текстом</button>
+            </div>
+            <div class="voice-panel" hidden>
+              <div class="record-controls">
+                <button class="button button-record" data-record type="button">● Начать запись</button>
+                <button class="button button-primary" data-stop type="button" hidden>■ Завершить запись</button>
+                <span class="record-status" data-record-status>Микрофон пока выключен</span>
+              </div>
+              <div class="audio-review" data-audio-review hidden>
+                <audio data-playback controls preload="metadata"></audio>
+                <button class="text-button" data-rerecord type="button">Записать заново</button>
+              </div>
+              <p class="fine-print" data-record-hint>До 3 минут. Браузер попросит доступ к микрофону только после нажатия.</p>
+            </div>
+          </div>
+          <form id="initial-form">
+            <label class="transcript-label" for="initial-answer">Твой ответ</label>
+            <textarea id="initial-answer" rows="6" minlength="20" maxlength="5000" placeholder="Напиши ответ своими словами…"></textarea>
+            <div class="form-meta"><span>В текстовом режиме — минимум 20 символов</span><span id="initial-count">0 / 5000</span></div>
+            <button class="button button-primary" type="submit">К уточняющему вопросу <span>→</span></button>
+          </form>
+        </div>
+
+        <div id="step-followup" class="step-card" hidden>
+          <div class="answer-recap"><span class="badge">Первый ответ сохранён</span><p id="initial-recap"></p></div>
+          <p class="eyebrow dark">Уточняющий вопрос</p>
+          <h2 id="followup-question"></h2>
+          <button class="speak-button" data-speak="followup" type="button" aria-label="Озвучить уточняющий вопрос">▶ Озвучить уточнение</button>
+          <p class="hint">Дополни ответ: пример, ограничение или недостающую деталь.</p>
+          <div class="answer-mode" data-recorder="followup">
+            <div class="segmented mode-switch" role="group" aria-label="Способ ответа на уточнение">
+              <button type="button" data-mode="voice">Голосом</button>
+              <button type="button" data-mode="text" class="active">Текстом</button>
+            </div>
+            <div class="voice-panel" hidden>
+              <div class="record-controls">
+                <button class="button button-record" data-record type="button">● Начать запись</button>
+                <button class="button button-primary" data-stop type="button" hidden>■ Завершить запись</button>
+                <span class="record-status" data-record-status>Микрофон пока выключен</span>
+              </div>
+              <div class="audio-review" data-audio-review hidden>
+                <audio data-playback controls preload="metadata"></audio>
+                <button class="text-button" data-rerecord type="button">Записать заново</button>
+              </div>
+              <p class="fine-print" data-record-hint>До 3 минут. Аудио сохранится вместе с попыткой и будет доступно только тебе.</p>
+            </div>
+          </div>
+          <form id="followup-form">
+            <label class="transcript-label" for="followup-answer">Твой ответ</label>
+            <textarea id="followup-answer" rows="5" minlength="20" maxlength="5000" placeholder="Напиши ответ своими словами…"></textarea>
+            <div class="form-meta"><span>В текстовом режиме — минимум 20 символов</span><span id="followup-count">0 / 5000</span></div>
+            <button class="button button-primary" type="submit">Перейти к самопроверке <span>→</span></button>
+          </form>
+        </div>
+
+        <div id="step-rubric" class="step-card" hidden>
+          <p class="eyebrow dark">Самопроверка по рубрике</p>
+          <h2>Какие пункты есть в твоём ответе?</h2>
+          <p class="hint">В колонке «До» отметь пункты из первого ответа. В колонке «После» учти и то, что добавил при уточнении.</p>
+          <details class="reference-box"><summary>Показать эталонный ответ</summary><p id="reference-answer"></p></details>
+          <form id="rubric-form">
+            <div class="rubric-scroll">
+              <table class="rubric-table">
+                <thead><tr><th>Ключевой пункт</th><th>До</th><th>После</th></tr></thead>
+                <tbody id="rubric-rows"></tbody>
+              </table>
+            </div>
+            <div class="score-preview"><span>Твой балл</span><b id="score-preview">0 → 0 из 10</b></div>
+            <button class="button button-primary" type="submit">Завершить и сохранить результат</button>
+          </form>
+        </div>
+
+        <div id="step-result" class="step-card" hidden>
+          <div class="success-icon">✓</div>
+          <p class="eyebrow dark">Результат сохранён</p>
+          <h2>Попытка завершена</h2>
+          <p id="result-id" class="mono muted"></p>
+          <div class="result-scores">
+            <div><span>До уточнения</span><b id="result-initial"></b></div>
+            <div><span>После</span><b id="result-final"></b></div>
+            <div class="gain"><span>Изменение</span><b id="result-gain"></b></div>
+          </div>
+          <div id="result-audio" class="result-audio" hidden></div>
+          <div id="result-weak" class="result-weak"></div>
+          <div class="button-row">
+            <button id="new-attempt" class="button button-primary" type="button">Новая попытка</button>
+            <button class="button button-secondary" data-go="metrics" type="button">Открыть метрики</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-history" class="view-section" hidden>
+        <div class="section-heading"><div><p class="eyebrow dark">История</p><h1>Мои попытки</h1></div><button id="refresh-history" class="button button-secondary" type="button">Обновить</button></div>
+        <p class="section-description">Продолжи начатый билет или открой результат самопроверки.</p>
+        <div id="history-list" class="history-list"></div>
+      </section>
+
+      <section id="view-metrics" class="view-section" hidden>
+        <div class="section-heading">
+          <div><p class="eyebrow dark">Метрики</p><h1>Результаты по билетам</h1></div>
+          <label class="scope-label">Данные<select id="metrics-scope"><option value="demo">Учебные</option><option value="actual">Фактические</option><option value="all">Все</option></select></label>
+        </div>
+        <p class="section-description">Сводка по всем участникам. Учебные и фактические попытки можно посмотреть отдельно.</p>
+        <div class="metrics-grid">
+          <article class="metric-card"><span>Завершение</span><b id="metric-completion">—</b><small id="metric-attempts">0 из 0 попыток</small></article>
+          <article class="metric-card"><span>Средний балл</span><b id="metric-final">—</b><small>из 10 по рубрике</small></article>
+          <article class="metric-card"><span>Средний прирост</span><b id="metric-gain">—</b><small>после уточняющего вопроса</small></article>
+          <article class="metric-card"><span>Медианное время</span><b id="metric-time">—</b><small>от начала до завершения</small></article>
+          <article class="metric-card"><span>Чаще всего пропускают</span><b id="metric-weak">—</b><small id="metric-weak-label">по финальной рубрике</small></article>
+        </div>
+        <div class="metrics-lower">
+          <article class="panel-card">
+            <h2>Частые пробелы</h2>
+            <p class="muted">Доля завершённых попыток, где пункт не раскрыт.</p>
+            <div id="weak-chart" class="weak-chart"></div>
+          </article>
+        </div>
+        <p class="limitation">Баллы основаны на самопроверке участников, а не на оценке преподавателя.</p>
+      </section>
+
+    </main>
+  </div>
+  <script src="/app.js" defer></script>
+</body>
+</html>
