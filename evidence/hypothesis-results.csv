@@ -1,0 +1,2 @@
+participant,order,condition,task_id,started_at,finished_at,seconds,score_correct,next_step_correct,both_correct,notes
+P01,AB,history_invalid,attempt-4225cef4bbe345ea8a62fea2a51b1322,2026-12-16T20:23:15.863210+00:00,2026-12-16T20:26:39.438880+00:00,203.58,1,1,1,"Protocol deviation: participant completed a new RAG attempt instead of assigned history card; 162 s attempt, 203.58 s from task display to chat reply. Excluded from paired comparison; see p01-observation.json."

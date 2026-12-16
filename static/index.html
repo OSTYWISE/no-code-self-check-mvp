@@ -174,7 +174,13 @@
             <div><span>После</span><b id="result-final"></b></div>
             <div class="gain"><span>Изменение</span><b id="result-gain"></b></div>
           </div>
-          <div id="result-audio" class="result-audio" hidden></div>
+          <div id="result-notification" class="notification-card" hidden>
+              <div class="notification-heading"><span class="badge">Внешняя интеграция · ntfy</span><b id="notification-status"></b></div>
+              <p id="notification-detail" class="muted"></p>
+              <button id="retry-notification" class="button button-secondary" type="button">Повторить действие</button>
+              <details class="integration-log"><summary>Проверяемый журнал</summary><div id="notification-log"></div></details>
+            </div>
+            <div id="result-audio" class="result-audio" hidden></div>
           <div id="result-weak" class="result-weak"></div>
           <div class="button-row">
             <button id="new-attempt" class="button button-primary" type="button">Новая попытка</button>

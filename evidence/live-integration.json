@@ -1,0 +1,115 @@
+{
+  "tested_at": "2026-12-16T20:05:57.209170+00:00",
+  "data_classification": "synthetic integration check; not a hypothesis participant",
+  "public_topic": "pereskaz-hw3-uvq2lygkazqa4bqg",
+  "public_url": "https://ntfy.sh/pereskaz-hw3-uvq2lygkazqa4bqg",
+  "attempt_id": "attempt-992f8549ce5e463d8d3d87811e6fd4b7",
+  "ticket": "chat-agent-automation",
+  "input_scores": {
+    "initial": 4.0,
+    "final": 8.0
+  },
+  "first_result": {
+    "status": "completed",
+    "notification": {
+      "provider": "ntfy",
+      "status": "delivered",
+      "external_message_id": "kmsGaxF8K28Y",
+      "http_status": 200,
+      "error_code": null,
+      "error_message": null,
+      "attempt_count": 1,
+      "created_at": "2026-12-16T20:05:56Z",
+      "updated_at": "2026-12-16T20:05:56Z",
+      "delivered_at": "2026-12-16T20:05:56Z",
+      "events": [
+        {
+          "event_name": "delivered",
+          "created_at": "2026-12-16T20:05:56Z",
+          "payload": {
+            "attempt": 1,
+            "external_message_id": "kmsGaxF8K28Y",
+            "http_status": 200
+          }
+        },
+        {
+          "event_name": "delivery_started",
+          "created_at": "2026-12-16T20:05:56Z",
+          "payload": {
+            "attempt": 1
+          }
+        }
+      ]
+    }
+  },
+  "repeat_completion_same_id": true,
+  "explicit_repeat": {
+    "provider": "ntfy",
+    "status": "delivered",
+    "external_message_id": "kmsGaxF8K28Y",
+    "http_status": 200,
+    "error_code": null,
+    "error_message": null,
+    "attempt_count": 1,
+    "created_at": "2026-12-16T20:05:56Z",
+    "updated_at": "2026-12-16T20:05:56Z",
+    "delivered_at": "2026-12-16T20:05:56Z",
+    "events": [
+      {
+        "event_name": "delivered",
+        "created_at": "2026-12-16T20:05:56Z",
+        "payload": {
+          "attempt": 1,
+          "external_message_id": "kmsGaxF8K28Y",
+          "http_status": 200
+        }
+      },
+      {
+        "event_name": "delivery_started",
+        "created_at": "2026-12-16T20:05:56Z",
+        "payload": {
+          "attempt": 1
+        }
+      },
+      {
+        "event_name": "repeat_suppressed",
+        "created_at": "2026-12-16T20:05:56Z",
+        "payload": {
+          "external_message_id": "kmsGaxF8K28Y"
+        }
+      }
+    ],
+    "repeat_suppressed": true
+  },
+  "external_cache": {
+    "matching_message_count": 1,
+    "matching_message_ids": [
+      "kmsGaxF8K28Y"
+    ],
+    "messages": [
+      {
+        "id": "kmsGaxF8K28Y",
+        "sequence_id": "ntfy-1c0489bbaaf36d9e57e5fd93",
+        "time": 1797451557,
+        "expires": 1797494757,
+        "event": "message",
+        "topic": "pereskaz-hw3-uvq2lygkazqa4bqg",
+        "title": "Pereskaz: self-check saved",
+        "message": "Самопроверка завершена\nБилет: Чем чат-бот, ИИ-агент и автоматизация отличаются друг от друга?\nРезультат: 4.0 → 8.0 из 10\nПовторить: Объяснена необходимость исполнителя и триггера\nID попытки: attempt-992f8549ce5e463d8d3d87811e6fd4b7",
+        "tags": [
+          "white_check_mark",
+          "books"
+        ]
+      }
+    ],
+    "query": "json?poll=1&since=all",
+    "note": "First poll=1 without since returned no history; corrected read-only query. No second publication."
+  },
+  "checks": {
+    "result_completed": true,
+    "external_id_returned": true,
+    "repeat_suppressed_by_app": true,
+    "one_matching_external_message": true,
+    "no_answers_or_email_in_notification": true
+  }
+}

@@ -86,6 +86,34 @@ CREATE TABLE IF NOT EXISTS attempt_events (
 );
 
 CREATE INDEX IF NOT EXISTS idx_events_attempt ON attempt_events(attempt_id, created_at);
+
+CREATE TABLE IF NOT EXISTS notification_deliveries (
+    attempt_id TEXT PRIMARY KEY REFERENCES attempts(id) ON DELETE CASCADE,
+    provider TEXT NOT NULL DEFAULT 'ntfy',
+    sequence_id TEXT NOT NULL UNIQUE,
+    status TEXT NOT NULL CHECK (status IN ('pending', 'delivered', 'failed', 'unknown', 'not_configured')),
+    message TEXT NOT NULL,
+    external_message_id TEXT,
+    http_status INTEGER,
+    error_code TEXT,
+    error_message TEXT,
+    attempt_count INTEGER NOT NULL DEFAULT 0,
+    lease_token TEXT,
+    lease_expires_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    delivered_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS notification_events (
+    event_id TEXT PRIMARY KEY,
+    attempt_id TEXT NOT NULL REFERENCES attempts(id) ON DELETE CASCADE,
+    event_name TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    payload_json TEXT NOT NULL DEFAULT '{}'
+);
+
+CREATE INDEX IF NOT EXISTS idx_notifications_attempt ON notification_events(attempt_id, created_at);
 """
 
 TICKETS = [

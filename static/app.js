@@ -394,8 +394,42 @@ function updateScorePreview() {
   $("#score-preview").textContent = `${initial} → ${final} из 10`;
 }
 
+function renderNotification(notification) {
+  const card = $("#result-notification");
+  if (!notification || notification.status === "not_created") {
+    card.hidden = true;
+    return;
+  }
+  const content = {
+    delivered: ["Уведомление доставлено", `ntfy ID: ${notification.external_message_id || "—"} · HTTP ${notification.http_status || "—"} · внешних запросов: ${notification.attempt_count}`],
+    failed: ["Ошибка интеграции", `${notification.error_message || "ntfy отклонил запрос"}. Результат самопроверки сохранён; можно повторить отправку.`],
+    unknown: ["Доставка не подтверждена", `${notification.error_message || "Нет подтверждения от ntfy"}. Повтор использует тот же sequence ID; результат сохранён.`],
+    pending: ["Отправка уже выполняется", "Повторный запуск не создаёт параллельную внешнюю операцию."],
+    not_configured: ["Интеграция не настроена", "Результат сохранён. Для внешнего уведомления задайте NTFY_TOPIC при запуске; ответы и email наружу не передаются."],
+  }[notification.status] || ["Статус интеграции", notification.status];
+  card.hidden = false;
+  card.dataset.status = notification.status;
+  $("#notification-status").textContent = content[0];
+  $("#notification-detail").textContent = content[1];
+  const retry = $("#retry-notification");
+  retry.hidden = !["delivered", "failed", "unknown"].includes(notification.status);
+  retry.textContent = notification.status === "delivered" ? "Проверить повтор" : "Повторить отправку";
+  const names = {
+    integration_not_configured: "Интеграция не настроена",
+    delivery_started: "Запрос внешнему сервису",
+    delivered: "Подтверждение и ID получены",
+    delivery_failed: "Подтверждённая ошибка внешнего сервиса",
+    delivery_unconfirmed: "Статус не подтверждён",
+    repeat_suppressed: "Повтор обработан без нового внешнего запроса",
+  };
+  $("#notification-log").innerHTML = (notification.events || []).map((event) => `
+    <div class="integration-event"><b>${escapeHtml(names[event.event_name] || event.event_name)}</b><span>${escapeHtml(new Date(event.created_at).toLocaleString("ru-RU"))}</span><code>${escapeHtml(JSON.stringify(event.payload))}</code></div>
+  `).join("");
+}
+
 function renderResult(attempt) {
   renderResultAudio(attempt);
+  renderNotification(attempt.notification);
   $("#result-id").textContent = `ID записи: ${attempt.id}`;
   $("#result-initial").textContent = `${attempt.score_initial} / 10`;
   $("#result-final").textContent = `${attempt.score_final} / 10`;
@@ -630,6 +664,22 @@ $("#rubric-form").addEventListener("submit", (event) => {
     } catch (error) { showToast(error.message); }
   });
 });
+
+$("#retry-notification").addEventListener("click", (event) => withBusy(event.currentTarget, async () => {
+  if (!state.currentAttempt) return;
+  try {
+    const data = await api(`/api/attempts/${state.currentAttempt.id}/notify`, { method: "POST", body: {} });
+    state.currentAttempt.notification = data.notification;
+    renderNotification(data.notification);
+    if (data.notification.repeat_suppressed) {
+      showToast("Повтор обработан: новый внешний запрос не отправлялся", "success");
+    } else if (data.notification.status === "delivered") {
+      showToast("Уведомление доставлено в ntfy", "success");
+    } else {
+      showToast(data.notification.error_message || "Доставка не подтверждена");
+    }
+  } catch (error) { showToast(error.message); }
+}));
 
 // Initial session restore
 (async () => {

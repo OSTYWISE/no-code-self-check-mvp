@@ -23,6 +23,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 from db import connect, init_db, key_points_for, password_hash
+from integrations import IntegrationError, publish_ntfy
 
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
@@ -73,6 +74,9 @@ class AppHandler(BaseHTTPRequestHandler):
     app_env = os.getenv("APP_ENV", "production")
     cookie_secure = os.getenv("COOKIE_SECURE", "0") == "1"
     db_path = os.getenv("APP_DB", str(ROOT / "data" / "app.db"))
+    ntfy_base_url = os.getenv("NTFY_BASE_URL", "https://ntfy.sh")
+    ntfy_topic = os.getenv("NTFY_TOPIC", "").strip()
+    ntfy_timeout = float(os.getenv("NTFY_TIMEOUT", "5"))
 
     def db(self) -> sqlite3.Connection:
         return connect(self.db_path)
@@ -171,7 +175,7 @@ class AppHandler(BaseHTTPRequestHandler):
                 self.audio_answer(user, attempt_id, stage)
                 return
 
-        match = re.fullmatch(r"/api/attempts/([^/]+)(?:/(initial|followup|complete))?", path)
+        match = re.fullmatch(r"/api/attempts/([^/]+)(?:/(initial|followup|complete|notify))?", path)
         if match:
             attempt_id, action = match.groups()
             if not ATTEMPT_ID_RE.fullmatch(attempt_id):
@@ -185,6 +189,15 @@ class AppHandler(BaseHTTPRequestHandler):
                 return
             if method == "POST" and action == "complete":
                 self.complete_attempt(user, attempt_id)
+                return
+            if method == "POST" and action == "notify":
+                db = self.db()
+                try:
+                    notification = self.deliver_notification(db, user, attempt_id, explicit=True)
+                    if notification is not None:
+                        self.json_response({"notification": notification})
+                finally:
+                    db.close()
                 return
 
         self.error_json(HTTPStatus.NOT_FOUND, "not_found", "Адрес не найден")
@@ -589,6 +602,8 @@ class AppHandler(BaseHTTPRequestHandler):
                 self.insert_event(db, attempt_id, "attempt_completed", {
                     "score_initial": score_initial, "score_final": score_final,
                 })
+            # Commit the result first; a notification outage cannot lose the answer.
+            self.deliver_notification(db, user, attempt_id)
             row = db.execute("SELECT * FROM attempts WHERE id = ?", (attempt_id,)).fetchone()
             self.json_response({"attempt": self.attempt_public(db, row)})
         finally:
@@ -618,6 +633,7 @@ class AppHandler(BaseHTTPRequestHandler):
                 "initial": self.audio_public(row, "initial"),
                 "followup": self.audio_public(row, "followup"),
             },
+            "notification": self.notification_public(db, row["id"]),
         }
 
     def insert_event(self, db: sqlite3.Connection, attempt_id: str, name: str, payload: dict | None = None) -> None:
@@ -625,6 +641,151 @@ class AppHandler(BaseHTTPRequestHandler):
             "INSERT INTO attempt_events (event_id, attempt_id, event_name, created_at, payload_json) VALUES (?, ?, ?, ?, ?)",
             (new_id("event-"), attempt_id, name, iso(), json.dumps(payload or {}, ensure_ascii=False)),
         )
+
+    # ---------- External notification (ntfy) ----------
+
+    def insert_notification_event(self, db: sqlite3.Connection, attempt_id: str, name: str, payload: dict | None = None) -> None:
+        db.execute(
+            "INSERT INTO notification_events (event_id, attempt_id, event_name, created_at, payload_json) VALUES (?, ?, ?, ?, ?)",
+            (new_id("ntfy-event-"), attempt_id, name, iso(), json.dumps(payload or {}, ensure_ascii=False)),
+        )
+
+    def notification_public(self, db: sqlite3.Connection, attempt_id: str) -> dict:
+        row = db.execute("SELECT * FROM notification_deliveries WHERE attempt_id = ?", (attempt_id,)).fetchone()
+        if not row:
+            return {"provider": "ntfy", "status": "not_created", "attempt_count": 0, "events": []}
+        events = db.execute(
+            "SELECT event_name, created_at, payload_json FROM notification_events WHERE attempt_id = ? ORDER BY created_at, rowid",
+            (attempt_id,),
+        ).fetchall()
+        return {
+            "provider": row["provider"], "status": row["status"],
+            "external_message_id": row["external_message_id"],
+            "http_status": row["http_status"], "error_code": row["error_code"],
+            "error_message": row["error_message"], "attempt_count": row["attempt_count"],
+            "created_at": row["created_at"], "updated_at": row["updated_at"],
+            "delivered_at": row["delivered_at"],
+            "events": [
+                {
+                    "event_name": event["event_name"], "created_at": event["created_at"],
+                    "payload": json.loads(event["payload_json"]),
+                }
+                for event in events
+            ],
+        }
+
+    def notification_snapshot(self, db: sqlite3.Connection, attempt: sqlite3.Row) -> str:
+        ticket = db.execute("SELECT question, key_points_json FROM tickets WHERE id = ?", (attempt["ticket_id"],)).fetchone()
+        coverage = {
+            row["key_point_id"]: bool(row["covered_final"])
+            for row in db.execute(
+                "SELECT key_point_id, covered_final FROM attempt_key_points WHERE attempt_id = ?", (attempt["id"],),
+            ).fetchall()
+        }
+        points = json.loads(ticket["key_points_json"])
+        weak = [point["label"] for point in points if not coverage.get(point["id"], False)]
+        next_step = "Повторить: " + "; ".join(weak) if weak else "Следующий шаг: выбрать другой билет"
+        return (
+            f"Самопроверка завершена\nБилет: {ticket['question']}\n"
+            f"Результат: {attempt['score_initial']} → {attempt['score_final']} из 10\n"
+            f"{next_step}\nID попытки: {attempt['id']}"
+        )
+
+    def deliver_notification(
+        self, db: sqlite3.Connection, user: sqlite3.Row, attempt_id: str, explicit: bool = False,
+    ) -> dict | None:
+        attempt = self.owned_attempt(db, user, attempt_id)
+        if attempt["status"] != "completed":
+            self.error_json(HTTPStatus.CONFLICT, "wrong_stage", "Сначала завершите самопроверку")
+            return None
+
+        now = iso()
+        lease_token = new_id("lease-")
+        lease_expires = iso(utcnow() + timedelta(seconds=max(35, int(self.ntfy_timeout) + 30)))
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            row = db.execute("SELECT * FROM notification_deliveries WHERE attempt_id = ?", (attempt_id,)).fetchone()
+            if row and row["status"] == "delivered":
+                if explicit:
+                    self.insert_notification_event(db, attempt_id, "repeat_suppressed", {"external_message_id": row["external_message_id"]})
+                db.commit()
+                result = self.notification_public(db, attempt_id)
+                result["repeat_suppressed"] = True
+                return result
+            if row and row["status"] == "pending" and row["lease_expires_at"] and row["lease_expires_at"] > now:
+                db.commit()
+                return self.notification_public(db, attempt_id)
+            if not self.ntfy_topic:
+                if not row:
+                    db.execute(
+                        """INSERT INTO notification_deliveries (
+                            attempt_id, sequence_id, status, message, created_at, updated_at
+                        ) VALUES (?, ?, 'not_configured', '', ?, ?)""",
+                        (attempt_id, "ntfy-" + hashlib.sha256(attempt_id.encode()).hexdigest()[:24], now, now),
+                    )
+                    self.insert_notification_event(db, attempt_id, "integration_not_configured")
+                db.commit()
+                return self.notification_public(db, attempt_id)
+
+            message = row["message"] if row and row["message"] else self.notification_snapshot(db, attempt)
+            sequence_id = row["sequence_id"] if row else "ntfy-" + hashlib.sha256(attempt_id.encode()).hexdigest()[:24]
+            attempt_count = (row["attempt_count"] if row else 0) + 1
+            if not row:
+                db.execute(
+                    """INSERT INTO notification_deliveries (
+                        attempt_id, sequence_id, status, message, attempt_count,
+                        lease_token, lease_expires_at, created_at, updated_at
+                    ) VALUES (?, ?, 'pending', ?, ?, ?, ?, ?, ?)""",
+                    (attempt_id, sequence_id, message, attempt_count, lease_token, lease_expires, now, now),
+                )
+            else:
+                db.execute(
+                    """UPDATE notification_deliveries SET
+                        status = 'pending', message = ?, attempt_count = ?, lease_token = ?, lease_expires_at = ?,
+                        error_code = NULL, error_message = NULL, updated_at = ?
+                    WHERE attempt_id = ?""",
+                    (message, attempt_count, lease_token, lease_expires, now, attempt_id),
+                )
+            self.insert_notification_event(db, attempt_id, "delivery_started", {"attempt": attempt_count})
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+
+        try:
+            delivered = publish_ntfy(
+                base_url=self.ntfy_base_url, topic=self.ntfy_topic, sequence_id=sequence_id,
+                message=message, timeout=self.ntfy_timeout,
+            )
+        except IntegrationError as exc:
+            status = "unknown" if exc.uncertain else "failed"
+            with db:
+                db.execute(
+                    """UPDATE notification_deliveries SET
+                        status = ?, http_status = ?, error_code = ?, error_message = ?,
+                        lease_token = NULL, lease_expires_at = NULL, updated_at = ?
+                    WHERE attempt_id = ? AND lease_token = ?""",
+                    (status, exc.http_status, exc.code, exc.message, iso(), attempt_id, lease_token),
+                )
+                self.insert_notification_event(db, attempt_id, "delivery_unconfirmed" if exc.uncertain else "delivery_failed", {
+                    "attempt": attempt_count, "http_status": exc.http_status, "error_code": exc.code,
+                })
+            return self.notification_public(db, attempt_id)
+
+        with db:
+            db.execute(
+                """UPDATE notification_deliveries SET
+                    status = 'delivered', external_message_id = ?, http_status = ?,
+                    error_code = NULL, error_message = NULL, lease_token = NULL,
+                    lease_expires_at = NULL, updated_at = ?, delivered_at = ?
+                WHERE attempt_id = ? AND lease_token = ?""",
+                (delivered.external_id, delivered.http_status, iso(), iso(), attempt_id, lease_token),
+            )
+            self.insert_notification_event(db, attempt_id, "delivered", {
+                "attempt": attempt_count, "external_message_id": delivered.external_id,
+                "http_status": delivered.http_status,
+            })
+        return self.notification_public(db, attempt_id)
 
     # ---------- Metrics ----------
 

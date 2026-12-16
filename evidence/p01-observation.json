@@ -1,0 +1,21 @@
+{
+  "participant": "P01",
+  "source": "real local MVP session and participant reply in chat",
+  "attempt": {
+    "id": "attempt-4225cef4bbe345ea8a62fea2a51b1322",
+    "ticket_id": "rag",
+    "status": "completed",
+    "score_initial": 5.0,
+    "score_final": 7.5,
+    "started_at": "2026-12-16T20:23:11Z",
+    "completed_at": "2026-12-16T20:25:53Z"
+  },
+  "attempt_duration_seconds": 162,
+  "participant_reported": {
+    "score_final": 7.5,
+    "first_weak_point": "Фрагменты переданы модели вместе с вопросом"
+  },
+  "report_matches_attempt": true,
+  "protocol_status": "deviation_excluded_from_paired_comparison",
+  "note": "P01 started and completed a new RAG attempt instead of opening assigned SAMPLE-HISTORY-A. No valid A/B pair was completed. No values inferred for the planned notification condition."
+}

@@ -1,7 +1,7 @@
 FROM python:3.12-slim
 
 WORKDIR /app
-COPY server.py db.py ./
+COPY server.py db.py integrations.py ./
 COPY static ./static
 
 ENV APP_ENV=production \

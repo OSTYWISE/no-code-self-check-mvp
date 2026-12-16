@@ -1,0 +1,28 @@
+{
+  "calculated_at": "2026-12-16T20:29:36+00:00",
+  "actual_participants": 1,
+  "participant_ids": [
+    "P01"
+  ],
+  "source": "evidence/hypothesis-results.csv",
+  "conditions": {
+    "history": {
+      "observations": 0,
+      "times_seconds": [],
+      "median_seconds": null,
+      "both_correct": 0,
+      "both_correct_share": null
+    },
+    "ntfy": {
+      "observations": 0,
+      "times_seconds": [],
+      "median_seconds": null,
+      "both_correct": 0,
+      "both_correct_share": null
+    }
+  },
+  "criterion": "n>=3; ntfy median at least 10 seconds lower; ntfy both-correct share >= 0.8",
+  "median_reduction_seconds": null,
+  "status": "descriptive_only_incomplete_pilot",
+  "hypothesis_supported": null
+}
